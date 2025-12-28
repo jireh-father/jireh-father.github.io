@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEON HUNTER - 3D FPS</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <!-- Loading Screen -->
+    <div id="loading">LOADING...</div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="hidden">
+        <h1>NEON HUNTER</h1>
+        <p class="subtitle">CYBER WARFARE</p>
+        <button class="start-btn" id="start-btn">START GAME</button>
+        <div class="controls">
+            <span>WASD</span> - Move &nbsp;&nbsp;|&nbsp;&nbsp;
+            <span>MOUSE</span> - Look &nbsp;&nbsp;|&nbsp;&nbsp;
+            <span>CLICK</span> - Shoot &nbsp;&nbsp;|&nbsp;&nbsp;
+            <span>R</span> - Reload &nbsp;&nbsp;|&nbsp;&nbsp;
+            <span>ESC</span> - Pause
+        </div>
+    </div>
+
+    <!-- Game Container -->
+    <div id="game-container"></div>
+
+    <!-- Crosshair -->
+    <div id="crosshair" class="hidden">
+        <div class="dot"></div>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+        <div class="hud-left">
+            <div class="health-container">
+                <span class="health-icon">❤</span>
+                <div class="health-bar">
+                    <div class="health-fill" id="health-fill"></div>
+                </div>
+                <span class="health-text" id="health-text">100</span>
+            </div>
+            <div class="ammo-container">
+                <span class="ammo-icon">🔫</span>
+                <span class="ammo-text">
+                    <span class="current" id="ammo-current">30</span>
+                    <span class="divider">/</span>
+                    <span id="ammo-reserve">120</span>
+                </span>
+            </div>
+        </div>
+        <div class="hud-right">
+            <div class="score-container">
+                <span class="score-label">SCORE</span>
+                <span class="score-value" id="score-value">0</span>
+            </div>
+            <div class="wave-container">
+                <span class="wave-label">WAVE</span>
+                <span class="wave-value" id="wave-value">1</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kill Feed -->
+    <div id="kill-feed"></div>
+
+    <!-- Hit Effect -->
+    <div id="hit-effect"></div>
+
+    <!-- Muzzle Flash -->
+    <div id="muzzle-flash"></div>
+
+    <!-- Game Over Screen -->
+    <div id="gameover-screen">
+        <h1>GAME OVER</h1>
+        <p class="final-score">FINAL SCORE: <span id="final-score">0</span></p>
+        <button class="restart-btn" id="restart-btn">RESTART</button>
+    </div>
+
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="game.js"></script>
+</body>
+
+</html>
