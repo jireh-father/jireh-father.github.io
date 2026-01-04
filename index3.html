@@ -1,0 +1,1455 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D LOL Fight Arena</title>
+    <style>
+        :root {
+            --primary: #c8aa6e;
+            /* LoL Gold */
+            --primary-dim: #785a28;
+            --dark-bg: #091428;
+            /* LoL Dark Blue */
+            --darker-bg: #0a0a0c;
+            --text-main: #f0e6d2;
+            --glass: rgba(16, 28, 45, 0.7);
+            --glass-border: 1px solid rgba(200, 170, 110, 0.3);
+            --neon-blue: #00d9f9;
+            --neon-red: #ff3355;
+        }
+
+        @import url('https://fonts.googleapis.com/css2?family=Beaufort:wght@700&family=Spiegel:wght@400;600&display=swap');
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: var(--darker-bg);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: var(--text-main);
+        }
+
+        /* UI Overlay */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            z-index: 10;
+        }
+
+        /* Screens */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, rgba(10, 20, 40, 0.8), var(--darker-bg));
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: auto;
+            transition: opacity 0.5s ease;
+        }
+
+        .hidden {
+            opacity: 0;
+            pointer-events: none;
+            display: none !important;
+        }
+
+        /* Main Menu */
+        h1 {
+            font-size: 5rem;
+            margin-bottom: 2rem;
+            color: var(--primary);
+            text-transform: uppercase;
+            text-shadow: 0 0 20px var(--primary-dim);
+            letter-spacing: 5px;
+            font-weight: 800;
+        }
+
+        .btn {
+            background: linear-gradient(45deg, var(--dark-bg), var(--primary-dim));
+            border: 2px solid var(--primary);
+            color: var(--text-main);
+            padding: 1rem 3rem;
+            font-size: 1.5rem;
+            cursor: pointer;
+            margin: 1rem;
+            text-transform: uppercase;
+            transition: all 0.3s;
+            clip-path: polygon(10% 0, 100% 0, 100% 70%, 90% 100%, 0 100%, 0 30%);
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.5);
+        }
+
+        .btn:hover {
+            background: var(--primary);
+            color: var(--darker-bg);
+            box-shadow: 0 0 30px var(--primary);
+            transform: scale(1.05);
+        }
+
+        /* Character Select */
+        #char-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            max-width: 1000px;
+        }
+
+        .char-card {
+            background: var(--glass);
+            border: var(--glass-border);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .char-card:hover {
+            border-color: var(--primary);
+            background: rgba(200, 170, 110, 0.1);
+        }
+
+        .char-card.selected {
+            border-color: var(--neon-blue);
+            box-shadow: 0 0 20px var(--neon-blue);
+            background: rgba(0, 217, 249, 0.1);
+        }
+
+        .char-img {
+            width: 100px;
+            height: 100px;
+            background: #333;
+            border-radius: 50%;
+            margin-bottom: 15px;
+            box-shadow: inset 0 0 20px #000;
+            /* Placeholder for 3D preview */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2rem;
+            font-weight: bold;
+        }
+
+        .char-name {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        .char-role {
+            font-size: 0.8rem;
+            color: #aaa;
+            margin-top: 5px;
+        }
+
+        /* HUD */
+        #hud {
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+        }
+
+        .bars-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            width: 100%;
+            padding: 0 50px;
+            margin-top: 20px;
+        }
+
+        .player-hud,
+        .enemy-hud {
+            width: 40%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .enemy-hud {
+            align-items: flex-end;
+        }
+
+        .hp-bar-bg {
+            width: 100%;
+            height: 30px;
+            background: #222;
+            border: 2px solid #555;
+            position: relative;
+            transform: skewX(-20deg);
+        }
+
+        .hp-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ff3333, #aa0000);
+            width: 100%;
+            transition: width 0.2s;
+        }
+
+        .player-hud .hp-bar-fill {
+            background: linear-gradient(90deg, #00ff88, #00aa44);
+            transform-origin: left;
+        }
+
+        .enemy-hud .hp-bar-fill {
+            background: linear-gradient(90deg, #ff3333, #aa0000);
+            transform-origin: right;
+            float: right;
+        }
+
+        .name-tag {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: white;
+            text-shadow: 0 0 5px black;
+            margin-bottom: 5px;
+            transform: skewX(-20deg);
+            background: rgba(0, 0, 0, 0.5);
+            padding: 5px 20px;
+            display: inline-block;
+        }
+
+        /* Game Over Screen */
+        #screen-gameover {
+            text-align: center;
+        }
+
+        #screen-gameover h1 {
+            font-size: 5rem;
+            margin-bottom: 2rem;
+            color: #d4af37;
+            text-shadow: 0 0 10px red;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+        }
+
+        #timer {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 4rem;
+            font-weight: 800;
+            color: white;
+            text-shadow: 0 0 10px black;
+        }
+
+        /* Damage Numbers */
+        .damage-number {
+            position: absolute;
+            color: yellow;
+            font-weight: bold;
+            font-size: 2rem;
+            animation: floatUp 1s forwards;
+            pointer-events: none;
+            text-shadow: 0 0 2px black;
+        }
+
+        @keyframes floatUp {
+            0% {
+                transform: translateY(0) scale(1);
+                opacity: 1;
+            }
+
+            100% {
+                transform: translateY(-100px) scale(1.5);
+                opacity: 0;
+            }
+        }
+
+        /* Skill Bar */
+        .skill-bar {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .skill-icon {
+            width: 50px;
+            height: 50px;
+            background: #222;
+            border: 2px solid #444;
+            position: relative;
+            border-radius: 4px;
+        }
+
+        .skill-icon img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .skill-key {
+            position: absolute;
+            bottom: 0;
+            right: 2px;
+            color: white;
+            font-size: 0.8rem;
+            font-weight: bold;
+            text-shadow: 1px 1px 0 #000;
+        }
+
+        .cooldown-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #fff;
+            font-weight: bold;
+            font-size: 1.2rem;
+            backdrop-filter: grayscale(1);
+        }
+
+        .hidden-overlay {
+            display: none;
+        }
+
+        /* Controls Tip */
+        #controls-tip {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 5px;
+            color: #ddd;
+            font-family: monospace;
+        }
+
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: #000;
+            z-index: 1000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: var(--primary);
+            font-size: 2rem;
+        }
+    </style>
+    <!-- Three.js (CDN) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Simple Prettier Fonts Awesome (Optional, using text for icons) -->
+</head>
+
+<body>
+
+    <!-- Loading -->
+    <div id="loading" class="loading-overlay">
+        LOADING ASSETS...
+    </div>
+
+    <!-- UI Layer -->
+    <div id="ui-layer">
+
+        <!-- Main Menu -->
+        <div id="screen-menu" class="screen">
+            <h1>LEAGUE FIGHTERS</h1>
+            <div class="btn" onclick="Game.toCharSelect()">PLAY VS CPU</div>
+            <p style="margin-top: 20px; opacity: 0.7;">Web GL 3D Fighting Engine</p>
+        </div>
+
+        <!-- Character Select -->
+        <div id="screen-select" class="screen hidden">
+            <h2 style="color:var(--primary); font-size: 3rem; margin-bottom: 20px;">SELECT YOUR CHAMPION</h2>
+            <div id="char-grid">
+                <!-- Generated by JS -->
+            </div>
+            <div class="btn" style="margin-top: 30px;" onclick="Game.startGame()">START MATCH</div>
+            <div class="btn"
+                style="background:transparent; border-color:#666; width:auto; font-size:1rem; padding: 0.5rem 1rem;"
+                onclick="Game.toMenu()">BACK</div>
+        </div>
+
+        <!-- HID HUD (Visible in game) -->
+        <div id="hud" class="hidden">
+            <div id="timer">60</div>
+
+            <div class="bars-container">
+                <div class="player-hud">
+                    <div class="name-tag" id="p1-name">PLAYER</div>
+                    <div class="hp-bar-bg">
+                        <div class="hp-bar-fill" id="p1-hp"></div>
+                    </div>
+                    <!-- Skill Bar (Player only) -->
+                    <div class="skill-bar" id="p1-skills">
+                        <!-- Q -->
+                        <div class="skill-icon">
+                            <img id="btn-q-img">
+                            <span class="skill-key">Q</span>
+                            <div class="cooldown-overlay hidden-overlay" id="cd-q"></div>
+                        </div>
+                        <!-- W -->
+                        <div class="skill-icon">
+                            <img id="btn-w-img">
+                            <span class="skill-key">W</span>
+                            <div class="cooldown-overlay hidden-overlay" id="cd-w"></div>
+                        </div>
+                        <!-- E -->
+                        <div class="skill-icon">
+                            <img id="btn-e-img">
+                            <span class="skill-key">E</span>
+                            <div class="cooldown-overlay hidden-overlay" id="cd-e"></div>
+                        </div>
+                        <!-- R -->
+                        <div class="skill-icon">
+                            <img id="btn-r-img">
+                            <span class="skill-key">R</span>
+                            <div class="cooldown-overlay hidden-overlay" id="cd-r"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="enemy-hud">
+                    <div class="name-tag" id="p2-name">CPU</div>
+                    <div class="hp-bar-bg">
+                        <div class="hp-bar-fill" id="p2-hp"></div>
+                    </div>
+                </div>
+            </div>
+
+            Controls:<br>
+            [ARROWS] Move 3D<br>
+            [SPACE] Jump<br>
+            [A] Basic Attack<br>
+            [Q/W/E/R] Skills<br>
+            (Hold for some skills)
+        </div>
+    </div>
+
+    <!-- Game Over -->
+    <div id="screen-gameover" class="screen hidden">
+        <h1 id="winner-text">GAME OVER</h1>
+        <div class="btn-group">
+            <button class="btn" onclick="Game.startGame()">PLAY AGAIN</button>
+            <button class="btn" onclick="Game.toMenu()">MAIN MENU</button>
+        </div>
+    </div>
+
+    </div>
+
+    <!-- 3D Canvas Container -->
+    <div id="canvas-container" style="width: 100vw; height: 100vh; position: absolute; top:0; left:0; z-index: 0;">
+    </div>
+
+    <script>
+        /**
+         * 3D Fighting Game Engine
+         * Built with Three.js
+         */
+
+        const CHARACTERS = [
+            { id: 'garen', name: 'GAREN', role: 'FIGHTER', hp: 620, speed: 0.8, dmg: 1.2, scale: [1.2, 1.2, 1.2], desc: "Demacian Might", img: "Garen" },
+            { id: 'katarina', name: 'KATARINA', role: 'ASSASSIN', hp: 550, speed: 1.4, dmg: 1.0, scale: [0.9, 0.9, 0.9], desc: "Sinister Blade", img: "Katarina" },
+            { id: 'lux', name: 'LUX', role: 'MAGE', hp: 490, speed: 1.0, dmg: 1.1, scale: [1.0, 1.0, 1.0], desc: "Lady of Luminosity", img: "Lux" },
+            { id: 'darius', name: 'DARIUS', role: 'JUGGERNAUT', hp: 650, speed: 0.7, dmg: 1.5, scale: [1.3, 1.3, 1.3], desc: "Hand of Noxus", img: "Darius" },
+            { id: 'yasuo', name: 'YASUO', role: 'SKIRMISHER', hp: 550, speed: 1.3, dmg: 1.2, scale: [1.0, 1.0, 1.0], desc: "Unforgiven", img: "Yasuo" },
+            { id: 'teemo', name: 'TEEMO', role: 'MARKSMAN', hp: 480, speed: 1.6, dmg: 0.8, scale: [0.6, 0.6, 0.6], desc: "Swift Scout", img: "Teemo" }
+        ];
+
+        const SKILL_MAP = {
+            'garen': ['GarenQ', 'GarenW', 'GarenE', 'GarenR'],
+            'katarina': ['KatarinaQ', 'KatarinaW', 'KatarinaE', 'KatarinaR'],
+            'lux': ['LuxLightBinding', 'LuxPrismaticWave', 'LuxLightStrikeKugel', 'LuxMaliceCannon'],
+            'darius': ['DariusCleave', 'DariusNoxianTactics', 'DariusAxeGrab', 'DariusExecute'],
+            'yasuo': ['YasuoQ1Wrapper', 'YasuoW', 'YasuoE', 'YasuoR'],
+            'teemo': ['TeemoQ', 'TeemoW', 'TeemoE', 'TeemoRCast']
+        };
+
+        // --- Game Config ---
+        const CONFIG = {
+            gravity: 0.5,
+            floorY: 0,
+            camOffset: { x: 0, y: 5, z: 12 },
+            arenaSize: 20
+        };
+
+        // --- Global State ---
+        const State = {
+            p1Char: null,
+            p2Char: null,
+            p1Entity: null,
+            p2Entity: null,
+            timer: 60,
+            interval: null,
+            activeInfo: false
+        };
+
+        // --- Three.js Setup ---
+        let scene, camera, renderer, clock;
+        let p1Mixer, p2Mixer; // Animation mixers if we had models, we'll use procedural animation
+        let projectiles = [];
+
+        function init3D() {
+            const container = document.getElementById('canvas-container');
+
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0a12);
+            scene.fog = new THREE.Fog(0x0a0a12, 10, 50);
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 15, 20); // Higher and angled down
+            camera.lookAt(0, 0, 0);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            container.appendChild(renderer.domElement);
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(10, 20, 15);
+            dirLight.castShadow = true;
+            dirLight.shadow.camera.left = -20;
+            dirLight.shadow.camera.right = 20;
+            dirLight.shadow.camera.top = 20;
+            dirLight.shadow.camera.bottom = -20;
+            scene.add(dirLight);
+
+            // Floor
+            const planeGeometry = new THREE.PlaneGeometry(60, 40);
+            const planeMaterial = new THREE.MeshPhongMaterial({
+                color: 0x1a2b3c,
+                side: THREE.DoubleSide,
+                shininess: 5
+            });
+            const plane = new THREE.Mesh(planeGeometry, planeMaterial);
+            plane.rotation.x = -Math.PI / 2;
+            plane.receiveShadow = true;
+            scene.add(plane);
+
+            // Bushes
+            generateBushes();
+
+            // Decorative background elements
+            addEnvironment();
+
+            clock = new THREE.Clock();
+
+            window.addEventListener('resize', onWindowResize, false);
+            animate();
+        }
+
+        let bushes = []; // {mesh, bounds}
+
+        function generateBushes() {
+            // Bushes allow stealth
+            const bushGeo = new THREE.BoxGeometry(3, 2, 3);
+            const bushMat = new THREE.MeshStandardMaterial({ color: 0x228822, transparent: true, opacity: 0.6 });
+
+            const positions = [
+                { x: -10, z: -5 }, { x: -10, z: 5 },
+                { x: 10, z: -5 }, { x: 10, z: 5 },
+                { x: 0, z: -8 }, { x: 0, z: 8 }
+            ];
+
+            positions.forEach(pos => {
+                const mesh = new THREE.Mesh(bushGeo, bushMat);
+                mesh.position.set(pos.x, 1, pos.z);
+                scene.add(mesh);
+                bushes.push({
+                    mesh: mesh,
+                    bounds: new THREE.Box3().setFromObject(mesh)
+                });
+            });
+        }
+
+        function addEnvironment() {
+            // Add some "towers" or "nexus" crystals
+            const geo = new THREE.DodecahedronGeometry(2);
+            const mat = new THREE.MeshStandardMaterial({
+                color: 0x00d9f9,
+                emissive: 0x0044aa,
+                roughness: 0.1
+            });
+
+            const pillar1 = new THREE.Mesh(geo, mat);
+            pillar1.position.set(-20, 5, 0);
+            scene.add(pillar1);
+
+            const pillar2 = pillar1.clone();
+            pillar2.material = mat.clone();
+            pillar2.material.color.setHex(0xff3355);
+            pillar2.material.emissive.setHex(0xaa0022);
+            pillar2.position.set(20, 5, 0);
+            scene.add(pillar2);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // --- Entity System ---
+
+        // --- Projectile System ---
+        class Projectile {
+            constructor(owner, type, pos, velocity, color) {
+                this.owner = owner;
+                this.type = type;
+                this.position = pos.clone();
+                this.velocity = velocity;
+                this.life = 3.0; // Seconds
+                this.done = false;
+
+                // Mesh
+                const geo = type === 'laser' ? new THREE.BoxGeometry(0.2, 0.2, 2.0) : type === 'shroom' ? new THREE.SphereGeometry(0.3) : new THREE.SphereGeometry(0.2);
+                const mat = new THREE.MeshBasicMaterial({ color: color });
+                this.mesh = new THREE.Mesh(geo, mat);
+                this.mesh.position.copy(this.position);
+                scene.add(this.mesh);
+            }
+
+            update(dt, enemy) {
+                this.life -= dt;
+                if (this.life <= 0) this.done = true;
+
+                if (this.type === 'shroom') {
+                    // Stationary trap
+                    this.mesh.rotation.y += dt;
+                } else if (this.type === 'laser') {
+                    this.mesh.position.addScaledVector(this.velocity, dt * 20);
+                } else {
+                    this.mesh.position.addScaledVector(this.velocity, dt * 10);
+                }
+
+                if (this.type !== 'laser') this.mesh.rotation.x += 10 * dt;
+
+                // Collision
+                if (!enemy.isDead && this.position.distanceTo(enemy.position) < 1.0) {
+                    if (this.type === 'shroom') {
+                        enemy.takeDamage(15);
+                        this.done = true;
+                    } else if (this.type === 'stun') {
+                        enemy.takeDamage(10);
+                        enemy.stunned = 1.5;
+                        this.done = true;
+                    } else {
+                        enemy.takeDamage(15);
+                        this.done = true;
+                    }
+                }
+            }
+
+            remove() {
+                scene.remove(this.mesh);
+            }
+        }
+
+        // --- Model Builder ---
+        function createBox(color, w, h, d, x, y, z, parent) {
+            const geo = new THREE.BoxGeometry(w, h, d);
+            const mat = new THREE.MeshStandardMaterial({ color: color });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y, z);
+            mesh.castShadow = true;
+            if (parent) parent.add(mesh);
+            return mesh;
+        }
+
+        class Entity {
+            constructor(stats, isPlayer, positionX) {
+                this.stats = stats;
+                this.isPlayer = isPlayer;
+                this.hp = stats.hp; // Uses max level hp
+                this.maxHp = this.hp;
+                this.width = 1;
+                this.height = 2 * stats.scale[1];
+                this.position = new THREE.Vector3(positionX, 0, 0);
+                this.velocity = new THREE.Vector3(0, 0, 0);
+                this.isGrounded = false;
+                this.isDead = false;
+                this.facing = isPlayer ? 1 : -1;
+                this.isAttacking = false;
+                this.isBlocking = false;
+                this.stunned = 0;
+                this.isHidden = false;
+
+                // Cooldowns (Max Level = Lower CDs)
+                this.cds = { a: 0, q: 0, w: 0, e: 0, r: 0 };
+                this.maxCds = { a: 0.5, q: 3, w: 4, e: 5, r: 10 }; // Fast paced
+
+                // Status effects
+                this.status = []; // keywords
+
+                // Create Character Mesh Group
+                this.mesh = new THREE.Group();
+                this.buildSpecificChar(stats.id);
+
+                this.mesh.position.copy(this.position);
+                this.mesh.scale.set(this.stats.scale[0], this.stats.scale[1], this.stats.scale[2]);
+                scene.add(this.mesh);
+            }
+
+            buildSpecificChar(id) {
+                this.body = new THREE.Group();
+                this.mesh.add(this.body);
+
+                // Torso
+                this.torso = createBox(0x333333, 0.6, 0.8, 0.4, 0, 0.9, 0, this.body);
+                // Head
+                this.head = createBox(0xffccaa, 0.35, 0.35, 0.35, 0, 1.5, 0, this.body);
+
+                // Arms
+                this.leftArmGroup = new THREE.Group();
+                this.leftArmGroup.position.set(0.4, 1.2, 0);
+                this.body.add(this.leftArmGroup);
+                this.leftArm = createBox(0x333333, 0.2, 0.7, 0.2, 0, -0.3, 0, this.leftArmGroup);
+
+                this.rightArmGroup = new THREE.Group();
+                this.rightArmGroup.position.set(-0.4, 1.2, 0);
+                this.body.add(this.rightArmGroup);
+                this.rightArm = createBox(0x333333, 0.2, 0.7, 0.2, 0, -0.3, 0, this.rightArmGroup);
+
+                // Legs
+                this.leftLegGroup = new THREE.Group();
+                this.leftLegGroup.position.set(0.2, 0.5, 0);
+                this.body.add(this.leftLegGroup);
+                this.leftLeg = createBox(0x222222, 0.25, 0.8, 0.25, 0, -0.4, 0, this.leftLegGroup);
+
+                this.rightLegGroup = new THREE.Group();
+                this.rightLegGroup.position.set(-0.2, 0.5, 0);
+                this.body.add(this.rightLegGroup);
+                this.rightLeg = createBox(0x222222, 0.25, 0.8, 0.25, 0, -0.4, 0, this.rightLegGroup);
+
+                // VFX Container
+                this.vfx = new THREE.Group();
+                this.mesh.add(this.vfx);
+
+                switch (id) {
+                    case 'garen': this.styleGaren(); break;
+                    case 'katarina': this.styleKatarina(); break;
+                    case 'lux': this.styleLux(); break;
+                    case 'darius': this.styleDarius(); break;
+                    case 'yasuo': this.styleYasuo(); break;
+                    case 'teemo': this.styleTeemo(); break;
+                }
+            }
+
+            styleGaren() {
+                this.torso.material.color.setHex(0x0044aa);
+                createBox(0xddaa00, 0.7, 0.4, 0.5, 0, 0.2, 0, this.torso);
+                createBox(0x0044aa, 0.4, 0.3, 0.4, 0.2, 0.1, 0, this.leftArmGroup);
+                createBox(0x0044aa, 0.4, 0.3, 0.4, -0.2, 0.1, 0, this.rightArmGroup);
+                const swordGroup = new THREE.Group();
+                swordGroup.position.set(0, -0.6, 0.3);
+                swordGroup.rotation.x = Math.PI / 2;
+                this.rightArmGroup.add(swordGroup);
+                createBox(0xcccccc, 0.2, 2.0, 0.1, 0, 1.0, 0, swordGroup);
+                createBox(0xddaa00, 0.6, 0.1, 0.2, 0, 0.1, 0, swordGroup);
+                createBox(0x664422, 0.1, 0.5, 0.1, 0, -0.2, 0, swordGroup);
+            }
+
+            styleKatarina() {
+                this.torso.material.color.setHex(0x222222);
+                createBox(0xff0044, 0.4, 0.4, 0.4, 0, 0.1, -0.1, this.head);
+                const makeDagger = (parent) => {
+                    const d = new THREE.Group();
+                    d.position.set(0, -0.6, 0.1);
+                    d.rotation.x = Math.PI / 2;
+                    parent.add(d);
+                    createBox(0xcccccc, 0.1, 0.8, 0.05, 0, 0.4, 0, d);
+                    createBox(0x444444, 0.08, 0.2, 0.08, 0, 0, 0, d);
+                };
+                makeDagger(this.leftArmGroup);
+                makeDagger(this.rightArmGroup);
+            }
+
+            styleLux() {
+                this.torso.material.color.setHex(0xffffff);
+                createBox(0xddaa00, 0.4, 0.6, 0.42, 0, 0, 0, this.torso);
+                createBox(0xffdd88, 0.38, 0.3, 0.38, 0, 0.1, -0.1, this.head);
+                const staff = new THREE.Group();
+                staff.position.set(0, -0.5, 0);
+                this.rightArmGroup.add(staff);
+                createBox(0xdddddd, 0.05, 2.5, 0.05, 0, 0.5, -0.3, staff);
+                createBox(0xffffaa, 0.3, 0.3, 0.1, 0, 1.8, -0.3, staff);
+            }
+
+            styleDarius() {
+                this.torso.material.color.setHex(0x330000);
+                createBox(0x555555, 0.8, 0.6, 0.5, 0, 0.2, 0, this.torso);
+                const axe = new THREE.Group();
+                axe.position.set(0, -0.6, 0.2);
+                axe.rotation.x = Math.PI / 1.8;
+                this.rightArmGroup.add(axe);
+                createBox(0x442211, 0.1, 2.5, 0.1, 0, 0.8, 0, axe);
+                createBox(0x888888, 0.8, 0.6, 0.1, 0.3, 1.8, 0, axe);
+            }
+
+            styleYasuo() {
+                this.torso.material.color.setHex(0x4466aa);
+                createBox(0x222222, 0.4, 0.5, 0.45, 0, 0, 0, this.torso);
+                createBox(0x222222, 0.4, 0.5, 0.3, 0, 0.2, -0.1, this.head);
+                const katana = new THREE.Group();
+                katana.position.set(0, -0.6, 0.2);
+                katana.rotation.x = 2;
+                this.rightArmGroup.add(katana);
+                createBox(0xeeeeee, 0.05, 1.8, 0.05, 0, 0.9, 0, katana);
+                createBox(0xaa8844, 0.1, 0.1, 0.1, 0, 0, 0, katana);
+            }
+
+            styleTeemo() {
+                this.torso.material.color.setHex(0xccaa88);
+                createBox(0x44aa44, 0.4, 0.2, 0.4, 0, 0.2, 0, this.head);
+                createBox(0xaa44aa, 0.1, 0.1, 0.1, 0, 0.3, 0, this.head);
+                const gun = new THREE.Group();
+                gun.position.set(0, -0.3, 0.3);
+                gun.rotation.x = Math.PI / 2;
+                this.rightArmGroup.add(gun);
+                createBox(0x885522, 0.1, 1.2, 0.1, 0, 0.6, 0, gun);
+            }
+
+            update(dt, enemy) {
+                if (this.isDead) {
+                    this.body.rotation.x = -Math.PI / 2;
+                    this.mesh.position.y = 0.5;
+                    return;
+                }
+
+                // Cooldowns
+                for (let key in this.cds) { if (this.cds[key] > 0) this.cds[key] -= dt; }
+                if (this.stunned > 0) this.stunned -= dt;
+
+                // Friction (Ground friction)
+                if (this.isGrounded) {
+                    this.velocity.x *= 0.8;
+                    this.velocity.z *= 0.8;
+                } else {
+                    this.velocity.x *= 0.95; // Air drag
+                    this.velocity.z *= 0.95;
+                }
+
+                // Physics
+                this.velocity.y -= CONFIG.gravity * 0.9;
+                this.position.addScaledVector(this.velocity, dt * 10);
+
+                if (this.position.y < 0) {
+                    this.position.y = 0;
+                    this.velocity.y = 0;
+                    this.isGrounded = true;
+                }
+
+                // Bounds
+                if (this.position.x > CONFIG.arenaSize + 5) this.position.x = CONFIG.arenaSize + 5;
+                if (this.position.x < -(CONFIG.arenaSize + 5)) this.position.x = -(CONFIG.arenaSize + 5);
+                if (this.position.z > 10) this.position.z = 10;
+                if (this.position.z < -10) this.position.z = -10;
+
+                // Sync Mesh
+                this.mesh.position.copy(this.position);
+
+                // Bush Check
+                this.isHidden = false;
+                for (let b of bushes) {
+                    if (b.bounds.containsPoint(this.position)) {
+                        this.isHidden = true;
+                        break;
+                    }
+                }
+
+                // Opacity based on stealth
+                // If I'm hidden, I'm semi-transparent to myself, invisible to enemy if they aren't close or in same bush (simplified: visible to self, inv to enemy)
+                this.updateVisibility(enemy);
+
+                // Facing
+                if (!this.isAttacking && !this.stunned) {
+                    if (enemy.position.x > this.position.x) this.facing = 1;
+                    else this.facing = -1;
+                }
+
+                // Rotation
+                if (this.status.indexOf('spin') !== -1) {
+                    this.mesh.rotation.y += 15 * dt;
+                } else {
+                    const targetRotY = this.facing === 1 ? Math.PI / 2 : -Math.PI / 2;
+                    this.mesh.rotation.y = THREE.MathUtils.lerp(this.mesh.rotation.y, targetRotY, 0.2);
+                }
+
+                // Idle Anim
+                if (!this.isAttacking && this.stunned <= 0) {
+                    const time = Date.now() * 0.005;
+                    this.torso.rotation.y = Math.sin(time) * 0.05;
+                    this.leftArmGroup.rotation.z = Math.sin(time) * 0.1;
+                    this.rightArmGroup.rotation.z = -Math.sin(time) * 0.1;
+                    this.rightLegGroup.rotation.x = 0;
+                    this.leftLegGroup.rotation.x = 0;
+                }
+
+                // End Attack Anim
+                if (this.isAttacking && this.cds['a'] > 0 && this.cds['a'] < 0.2 && this.status.length === 0) {
+                    this.isAttacking = false;
+                    this.resetLimbs();
+                }
+            }
+
+            updateVisibility(enemy) {
+                // Simplified vision logic
+                let visible = true;
+                if (this.isHidden) {
+                    if (this.isPlayer) {
+                        // I am player, I see myself transparent
+                        this.setOpacity(0.5);
+                    } else {
+                        // Enemy
+                        // If player is in same bush or close, revealed? 
+                        // Simplified: Enemy in bush is INVISIBLE unless taking damage?
+                        // Let's make it: if player not in bush, enemy invisible.
+                        // Actually, let's keep it simple: Hidden = 0.2 opacity
+                        this.setOpacity(0.0);
+                        visible = false;
+                    }
+                } else {
+                    this.setOpacity(1.0);
+                }
+
+                // Name tag visibility
+                if (this.isPlayer) return;
+                // document.getElementById('p2-name').style.opacity = visible ? 1 : 0; // HUD name tag always visible for gameplay clarity? Maybe not mesh.
+            }
+
+            setOpacity(op) {
+                this.mesh.traverse(child => {
+                    if (child.isMesh) {
+                        child.material.transparent = true;
+                        child.material.opacity = op;
+                    }
+                });
+            }
+
+            resetLimbs() {
+                this.rightArmGroup.rotation.set(0, 0, 0);
+                this.leftArmGroup.rotation.set(0, 0, 0);
+                this.rightLegGroup.rotation.set(0, 0, 0);
+                this.leftLegGroup.rotation.set(0, 0, 0);
+                this.torso.rotation.set(0, 0, 0);
+                this.status = [];
+            }
+
+            jump() {
+                if (this.isGrounded && this.stunned <= 0) {
+                    this.velocity.y = 0.8;
+                    this.isGrounded = false;
+                    this.rightLegGroup.rotation.x = -0.5;
+                    this.leftLegGroup.rotation.x = 0.5;
+                }
+            }
+
+            move(dx, dz) {
+                if (this.stunned > 0 || this.isAttacking || this.status.length > 0) return;
+
+                let spd = 0.1 * this.stats.speed;
+                if (this.stats.id === 'garen' && this.cds['q'] > 2.5) spd *= 1.5;
+                if (this.stats.id === 'teemo' && this.cds['w'] > 2) spd *= 1.8;
+
+                this.position.x += dx * spd;
+                this.position.z += dz * spd;
+
+                if (this.isGrounded) {
+                    const freq = Date.now() * 0.015;
+                    this.leftLegGroup.rotation.x = Math.sin(freq) * 0.8;
+                    this.rightLegGroup.rotation.x = -Math.sin(freq) * 0.8;
+                    this.leftArmGroup.rotation.x = -Math.sin(freq) * 0.8;
+                    this.rightArmGroup.rotation.x = Math.sin(freq) * 0.8;
+                }
+            }
+
+            castWithKey(key, enemy) {
+                if (this.stunned > 0 || this.isDead || this.cds[key] > 0) return;
+                if (this.isAttacking && key !== 'a') return; // Cannot cancel attack unless auto
+
+                this.isAttacking = true;
+                this.cds[key] = this.maxCds[key];
+
+                if (key === 'a') this.performBasicAttack(enemy);
+                else this.performSkill(key, enemy);
+            }
+
+            performBasicAttack(enemy) {
+                this.maxCds['a'] = 0.5;
+                this.cds['a'] = 0.5;
+                const damage = 5 * this.stats.dmg;
+                const range = 2.0;
+
+                // Anim
+                this.rightArmGroup.rotation.x = -1.5;
+                this.torso.rotation.y = -0.5;
+                // Hit 
+                const dist = this.position.distanceTo(enemy.position);
+                const dirToEnemy = enemy.position.x - this.position.x;
+                const facingEnemy = (dirToEnemy > 0 && this.facing === 1) || (dirToEnemy < 0 && this.facing === -1);
+
+                // Use 3D distance check, but "facing" is still mostly 1D? Let's assume auto-target within cone
+                if (dist < range) { // Simplified hitcone
+                    setTimeout(() => enemy.takeDamage(damage), 200);
+                }
+            }
+
+            performSkill(key, enemy) {
+                const id = this.stats.id;
+                // Auto reset fallback
+                setTimeout(() => { if (this.status.indexOf('spin') === -1) this.isAttacking = false; this.resetLimbs(); }, 800);
+
+                // 3D targeting? 
+                // Most skills here act radially or directionally. 
+
+                if (id === 'garen') {
+                    if (key === 'q') {
+                        this.rightArmGroup.rotation.x = -2;
+                        this.checkHit(enemy, 3.5, 50, "Silence!"); // Higher range for stickiness
+                    }
+                    if (key === 'w') {
+                        this.addVFX('shield', 0xffff00);
+                        this.hp += 10;
+                        Game.showDamage(10, this.position, 0x00ff00);
+                    }
+                    if (key === 'e') {
+                        this.status.push('spin');
+                        this.cds['e'] = 3;
+                        let spins = 0;
+                        let spinInt = setInterval(() => {
+                            spins++;
+                            if (spins > 5) { clearInterval(spinInt); this.status = []; this.isAttacking = false; this.resetLimbs(); }
+                            if (this.position.distanceTo(enemy.position) < 3.5) enemy.takeDamage(15);
+                        }, 200);
+                        return; // Animation handled by status
+                    }
+                    if (key === 'r') {
+                        this.rightArmGroup.rotation.x = -3;
+                        setTimeout(() => {
+                            const sword = createBox(0xffff00, 1, 4, 1, enemy.position.x, 5, enemy.position.z, scene);
+                            // Animate drop
+                            let drop = setInterval(() => {
+                                sword.position.y -= 0.5;
+                                if (sword.position.y < 0.5) {
+                                    clearInterval(drop);
+                                    scene.remove(sword);
+                                    if (this.position.distanceTo(enemy.position) < 8) enemy.takeDamage(400); // Exec damage
+                                }
+                            }, 50);
+                        }, 500);
+                    }
+                }
+                else if (id === 'katarina') {
+                    if (key === 'q') { this.shootProjectile('linear', 0x999999); }
+                    if (key === 'w') { this.cds['a'] = 0; }
+                    if (key === 'e') {
+                        this.position.x = enemy.position.x + (this.facing * -1.0);
+                        this.checkHit(enemy, 2.0, 10, "Stab");
+                    }
+                    if (key === 'r') {
+                        this.status.push('spin');
+                        let spins = 0;
+                        let spinInt = setInterval(() => {
+                            spins++;
+                            if (spins > 10) { clearInterval(spinInt); this.status = []; this.isAttacking = false; this.resetLimbs(); }
+                            this.shootProjectile('linear', 0xff0000);
+                            if (spins % 2 === 0) projectiles[projectiles.length - 1].velocity.x *= -1;
+                        }, 100);
+                        return;
+                    }
+                }
+                else if (id === 'lux') {
+                    if (key === 'q') { this.shootProjectile('stun', 0xffffaa); }
+                    if (key === 'w') { this.hp += 15; this.addVFX('shield', 0xffffff); }
+                    if (key === 'e') {
+                        const bomb = createBox(0xffffff, 0.5, 0.5, 0.5, enemy.position.x, 0.5, 0, scene);
+                        setTimeout(() => {
+                            scene.remove(bomb);
+                            if (this.position.distanceTo(enemy.position) < 8) enemy.takeDamage(15);
+                        }, 1000);
+                    }
+                    if (key === 'r') {
+                        const laser = new Projectile(this, 'laser', this.position, new THREE.Vector3(this.facing * 2, 0, 0), 0xff0000);
+                        projectiles.push(laser);
+                    }
+                }
+                else if (id === 'darius') {
+                    if (key === 'q') { this.status.push('spin'); this.checkHit(enemy, 3.0, 15, "Decimate"); setTimeout(() => { this.status = []; this.isAttacking = false; }, 500); return; }
+                    if (key === 'w') { this.checkHit(enemy, 2.5, 20, "Crippling"); }
+                    if (key === 'e') {
+                        if (this.position.distanceTo(enemy.position) < 5) {
+                            enemy.position.x = this.position.x + (this.facing * 1.5);
+                            enemy.stunned = 0.5;
+                        }
+                    }
+                    if (key === 'r') {
+                        this.velocity.y = 1.0; // Jump
+                        setTimeout(() => {
+                            this.position.x = enemy.position.x;
+                            this.velocity.y = -1.0; // Slam
+                            enemy.takeDamage(50);
+                        }, 400);
+                    }
+                }
+                else if (id === 'yasuo') {
+                    if (key === 'q') { this.checkHit(enemy, 3.0, 10, "Steel Tempest"); }
+                    if (key === 'w') {
+                        const wall = createBox(0x00ddee, 0.1, 2, 2, this.position.x + this.facing * 2, 1, 0, scene);
+                        setTimeout(() => scene.remove(wall), 2000);
+                    }
+                    if (key === 'e') { this.velocity.x = this.facing * 2.0; }
+                    if (key === 'r') {
+                        if (enemy.velocity.y > 0.1) { // Airborne check
+                            this.position.copy(enemy.position);
+                            enemy.stunned = 1.0;
+                            setTimeout(() => enemy.takeDamage(30), 500);
+                        }
+                    }
+                }
+                else if (id === 'teemo') {
+                    if (key === 'q') { this.shootProjectile('linear', 0x550055); enemy.stunned = 1.0; }
+                    if (key === 'w') { this.velocity.x = this.facing * 1.0; }
+                    if (key === 'e') { /* Passive */ }
+                    if (key === 'r') {
+                        const shroom = new Projectile(this, 'shroom', this.position, new THREE.Vector3(0, 0, 0), 0x00aa00);
+                        projectiles.push(shroom);
+                    }
+                }
+            }
+
+            checkHit(enemy, range, dmg, text) {
+                const dist = this.position.distanceTo(enemy.position);
+                if (dist < range) {
+                    enemy.takeDamage(dmg);
+                    if (text) Game.showDamage(text, enemy.position, 0xffffff);
+                }
+            }
+
+            shootProjectile(type, color) {
+                // Shoot towards facing direction generally, or towards enemy? For loop shoot straight
+                const vel = new THREE.Vector3(this.facing * 0.8, 0, 0);
+                // If 3D, maybe shoot towards enemy?
+                // Let's keep it linear on X for skillshots, hard to aim in 3D without mouse
+                const p = new Projectile(this, type, this.position.clone().add(new THREE.Vector3(0, 0.8, 0)), vel, color);
+                projectiles.push(p);
+            }
+
+            addVFX(type, color) {
+                // placeholder
+            }
+
+            takeDamage(amount) {
+                if (this.isBlocking) amount *= 0.1;
+                this.hp -= amount;
+                if (this.hp <= 0) {
+                    this.hp = 0;
+                    this.die();
+                } else {
+                    this.stunned = 0.2;
+                    this.velocity.x = -this.facing * 0.3;
+                    this.velocity.y = 0.3;
+                    this.isGrounded = false;
+                    this.torso.rotation.x = 0.5;
+                }
+
+                if (typeof amount === 'number') Game.showDamage(amount, this.position);
+                Game.updateHUD();
+            }
+
+            die() {
+                this.isDead = true;
+                Game.endGame(this.isPlayer ? "CPU WINS" : "PLAYER WINS");
+            }
+        }
+
+        // --- Game Logic ---
+
+        const Game = {
+            init: () => {
+                const charGrid = document.getElementById('char-grid');
+                CHARACTERS.forEach(char => {
+                    const el = document.createElement('div');
+                    el.className = 'char-card';
+                    el.onclick = () => Game.selectChar(char.id, el);
+
+                    const splashUrl = `https://ddragon.leagueoflegends.com/cdn/img/champion/loading/${char.img}_0.jpg`;
+
+                    el.innerHTML = `
+                        <div class="char-img" style="background-image: url('${splashUrl}'); background-size: cover; background-position: top center; border: 2px solid #444; width: 100px; height: 100px; border-radius: 50%;"></div>
+                        <div class="char-name">${char.name}</div>
+                        <div class="char-role">${char.role}</div>
+                        <div style="font-size:0.7rem; color:#888; margin-top:5px;">SPD: ${char.speed} | ATK: ${char.dmg}</div>
+                    `;
+                    charGrid.appendChild(el);
+                });
+
+                document.getElementById('loading').style.display = 'none'; // Done "loading"
+                init3D();
+            },
+
+            toCharSelect: () => {
+                document.getElementById('screen-menu').classList.add('hidden');
+                document.getElementById('screen-select').classList.remove('hidden');
+            },
+
+            toMenu: () => {
+                document.getElementById('screen-select').classList.add('hidden');
+                document.getElementById('screen-gameover').classList.add('hidden');
+                document.getElementById('hud').classList.add('hidden');
+                document.getElementById('screen-menu').classList.remove('hidden');
+
+                // Reset Camera
+                Game.resetGame();
+            },
+
+            selectChar: (id, el) => {
+                document.querySelectorAll('.char-card').forEach(c => c.classList.remove('selected'));
+                el.classList.add('selected');
+                State.p1Char = CHARACTERS.find(c => c.id === id);
+            },
+
+            startGame: () => {
+                if (!State.p1Char) {
+                    alert("Select a Character!");
+                    return;
+                }
+
+                // Random CPU
+                State.p2Char = CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)];
+
+                // Cleanup old entities
+                if (State.p1Entity) scene.remove(State.p1Entity.mesh);
+                if (State.p2Entity) scene.remove(State.p2Entity.mesh);
+
+                // Spawn
+                State.p1Entity = new Entity(State.p1Char, true, -5);
+                State.p2Entity = new Entity(State.p2Char, false, 5);
+
+                // Setup HUD
+                document.getElementById('p1-name').innerText = State.p1Char.name;
+                document.getElementById('p2-name').innerText = State.p2Char.name;
+                State.timer = 99; // Inf
+                document.getElementById('timer').innerText = State.timer;
+
+                // Icons
+                const skills = SKILL_MAP[State.p1Char.id];
+                ['q', 'w', 'e', 'r'].forEach((key, i) => {
+                    const img = document.getElementById(`btn-${key}-img`);
+                    img.src = `http://ddragon.leagueoflegends.com/cdn/13.24.1/img/spell/${skills[i]}.png`;
+                });
+
+                Game.updateHUD();
+
+                // Start
+                document.getElementById('screen-select').classList.add('hidden');
+                document.getElementById('hud').classList.remove('hidden');
+                State.activeInfo = true;
+
+                // Game Loop Timer
+                if (State.interval) clearInterval(State.interval);
+                State.interval = setInterval(() => {
+                    if (State.activeInfo && State.timer > 0) {
+                        State.timer--;
+                        document.getElementById('timer').innerText = State.timer;
+                        if (State.timer <= 0) Game.timeOut();
+                    }
+                }, 1000);
+            },
+
+            resetGame: () => {
+                State.activeInfo = false;
+                if (State.p1Entity) scene.remove(State.p1Entity.mesh);
+                if (State.p2Entity) scene.remove(State.p2Entity.mesh);
+                State.p1Entity = null;
+                State.p2Entity = null;
+                projectiles.forEach(p => p.remove());
+                projectiles = [];
+                // Reset Cam
+                camera.position.set(0, 15, 20);
+                camera.lookAt(0, 0, 0);
+            },
+
+            timeOut: () => {
+                // Check hp
+                if (State.p1Entity.hp > State.p2Entity.hp) Game.endGame("PLAYER WINS");
+                else if (State.p2Entity.hp > State.p1Entity.hp) Game.endGame("CPU WINS");
+                else Game.endGame("DRAW");
+            },
+
+            endGame: (text) => {
+                State.activeInfo = false;
+                document.getElementById('winner-text').innerText = text;
+                document.getElementById('screen-gameover').classList.remove('hidden');
+            },
+
+            updateHUD: () => {
+                if (!State.p1Entity || !State.p2Entity) return;
+                const p1pct = (State.p1Entity.hp / State.p1Entity.maxHp) * 100;
+                const p2pct = (State.p2Entity.hp / State.p2Entity.maxHp) * 100;
+                document.getElementById('p1-hp').style.width = p1pct + '%';
+                document.getElementById('p2-hp').style.width = p2pct + '%';
+
+                // Cooldowns
+                ['q', 'w', 'e', 'r'].forEach(key => {
+                    const cdVal = State.p1Entity.cds[key];
+                    const overlay = document.getElementById(`cd-${key}`);
+                    if (cdVal > 0) {
+                        overlay.classList.remove('hidden-overlay');
+                        overlay.innerText = Math.ceil(cdVal);
+                    } else {
+                        overlay.classList.add('hidden-overlay');
+                    }
+                });
+            },
+
+            showDamage: (amount, pos, color) => {
+                const el = document.createElement('div');
+                el.className = 'damage-number';
+                el.innerText = amount;
+                if (isNaN(amount)) el.style.fontSize = '1.5rem'; // Text popups
+                if (color) el.style.color = '#' + color.toString(16);
+
+                // Project 3D pos to 2D screen
+                const vector = pos.clone();
+                vector.project(camera);
+                const x = (vector.x * 0.5 + 0.5) * window.innerWidth;
+                const y = (-(vector.y * 0.5) + 0.5) * window.innerHeight;
+
+                el.style.left = x + 'px';
+                el.style.top = y + 'px';
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 1000);
+            }
+        };
+
+        // --- Input Handling ---
+        const keys = {};
+        window.addEventListener('keydown', (e) => keys[e.code] = true);
+        window.addEventListener('keyup', (e) => keys[e.code] = false);
+
+        // --- AI Logic ---
+        function updateAI(dt, ai, target) {
+            if (ai.isDead || target.isDead) return;
+
+            const dist = ai.position.distanceTo(target.position);
+            const attackRange = 2.0;
+
+            // 1. Move
+            if (dist > attackRange + 0.5) {
+                // Move towards
+                const dx = target.position.x > ai.position.x ? 1 : -1;
+                const dz = target.position.z > ai.position.z ? 1 : -1;
+                // Simple pathing
+                ai.move(dx, dz);
+            } else {
+                // 2. Attack Rng
+                if (Math.random() < 0.05) {
+                    const roll = Math.random();
+                    if (roll < 0.1) ai.castWithKey('r', target);
+                    else if (roll < 0.3) ai.castWithKey('e', target);
+                    else if (roll < 0.5) ai.castWithKey('w', target);
+                    else if (roll < 0.7) ai.castWithKey('q', target);
+                    else ai.castWithKey('a', target);
+                }
+            }
+        }
+
+        // --- Main Loop ---
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (!clock) return; // Wait for init
+            const dt = clock.getDelta();
+
+            if (State.activeInfo) {
+                // Update Projectiles
+                for (let i = projectiles.length - 1; i >= 0; i--) {
+                    let enemy = projectiles[i].owner.isPlayer ? State.p2Entity : State.p1Entity;
+                    projectiles[i].update(dt, enemy);
+                    if (projectiles[i].done) {
+                        projectiles[i].remove();
+                        projectiles.splice(i, 1);
+                    }
+                }
+
+                // Update Entities
+                if (State.p1Entity && State.p2Entity) {
+                    State.p1Entity.update(dt, State.p2Entity);
+                    State.p2Entity.update(dt, State.p1Entity);
+
+                    // Player Input
+                    const moveX = (keys['ArrowRight'] ? 1 : 0) - (keys['ArrowLeft'] ? 1 : 0);
+                    const moveZ = (keys['ArrowDown'] ? 1 : 0) - (keys['ArrowUp'] ? 1 : 0);
+
+                    if (moveX !== 0 || moveZ !== 0) State.p1Entity.move(moveX, moveZ);
+                    if (keys['Space']) State.p1Entity.jump();
+
+                    if (keys['KeyA']) State.p1Entity.castWithKey('a', State.p2Entity);
+                    if (keys['KeyQ']) State.p1Entity.castWithKey('q', State.p2Entity);
+                    if (keys['KeyW']) State.p1Entity.castWithKey('w', State.p2Entity);
+                    if (keys['KeyE']) State.p1Entity.castWithKey('e', State.p2Entity);
+                    if (keys['KeyR']) State.p1Entity.castWithKey('r', State.p2Entity);
+                    // AI Input
+                    updateAI(dt, State.p2Entity, State.p1Entity);
+
+                    // Camera Follow
+                    // Camera Follow
+                    const midX = (State.p1Entity.position.x + State.p2Entity.position.x) / 2;
+                    const midZ = (State.p1Entity.position.z + State.p2Entity.position.z) / 2;
+                    const dist = State.p1Entity.position.distanceTo(State.p2Entity.position);
+
+                    const targetX = midX;
+                    const targetY = Math.min(25, Math.max(12, dist * 0.5 + 10));
+                    const targetZ = Math.min(35, Math.max(15, midZ + 15 + dist * 0.5));
+
+                    camera.position.x = THREE.MathUtils.lerp(camera.position.x, targetX, 0.1);
+                    camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetY, 0.1);
+                    camera.position.z = THREE.MathUtils.lerp(camera.position.z, targetZ, 0.1);
+                    camera.lookAt(midX, 0, midZ);
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // Initialize Call
+        window.onload = Game.init;
+
+    </script>
+</body>
+
+</html>
